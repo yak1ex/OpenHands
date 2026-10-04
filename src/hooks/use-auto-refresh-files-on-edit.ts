@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { useEventStore, type OHEvent } from "#/stores/use-event-store";
 import { useWorkspaceMutationCounter } from "#/stores/use-workspace-mutation-counter";
+import { GIT_REPOSITORIES_QUERY_KEY } from "#/context/git-repository-context";
 
 const REFRESH_THROTTLE_MS = 2000;
 
@@ -124,6 +125,7 @@ export function useAutoRefreshFilesOnEdit(): void {
     queryClient.invalidateQueries({ queryKey: ["file_changes"] });
     queryClient.invalidateQueries({ queryKey: ["file_diff"] });
     queryClient.invalidateQueries({ queryKey: ["git_commits"] });
+    queryClient.invalidateQueries({ queryKey: [GIT_REPOSITORIES_QUERY_KEY] });
 
     if (fileEdits || bashCommands) {
       queryClient.invalidateQueries({ queryKey: ["workspace-files"] });
