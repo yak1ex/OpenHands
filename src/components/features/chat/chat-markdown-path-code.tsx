@@ -6,6 +6,8 @@ import { useWorkspaceFiles } from "#/hooks/query/use-workspace-files";
 import { openWorkspaceFile } from "#/services/canvas-ui";
 import { looksLikeWorkspaceFilePath, toFilesTabPath } from "#/utils/path-utils";
 import { cn } from "#/utils/utils";
+import { workspacePathFromLink } from "#/utils/workspace-path-from-link";
+import { buildWorkspaceFilePreviewUrl } from "#/utils/workspace-file-preview-url";
 import { code as defaultCode } from "../markdown/code";
 import { anchor as defaultAnchor } from "../markdown/anchor";
 
@@ -153,9 +155,25 @@ export function ChatStrong(props: StrongProps) {
 
 /** Marks descendants so nested path tokens are not turned into a button. */
 export function ChatAnchor(props: AnchorProps) {
+  const { conversationId } = useOptionalConversationId();
+  const conversation = ConversationService.getCurrentConversation();
+  const path =
+    conversationId &&
+    conversation?.id === conversationId &&
+    typeof window !== "undefined"
+      ? workspacePathFromLink(
+          props.href,
+          conversation.workspace?.working_dir,
+          window.location.origin,
+        )
+      : null;
+  const href =
+    path && conversationId
+      ? buildWorkspaceFilePreviewUrl(conversationId, path, 0)
+      : props.href;
   return (
     <InMarkdownLinkContext.Provider value>
-      {defaultAnchor(props)}
+      {defaultAnchor({ ...props, href })}
     </InMarkdownLinkContext.Provider>
   );
 }
