@@ -115,4 +115,81 @@ describe("assistant chat Markdown path linking", () => {
       screen.queryByTestId("markdown-file-path-link"),
     ).not.toBeInTheDocument();
   });
+
+  it.each([
+    [
+      "C:/Users/me/project",
+      "/C:/Users/me/project/report%20one.html",
+      "report one.html",
+    ],
+    [
+      "/workspace/project",
+      "/workspace/project/reports/result.html",
+      "reports/result.html",
+    ],
+    [
+      "C:\\Users\\me\\project",
+      "/c:/users/me/project/report.html",
+      "report.html",
+    ],
+  ])(
+    "adjusts workspace hyperlinks under %s without a file listing",
+    (root, path, relative) => {
+      ConversationService.setCurrentConversation({
+        id: "conv-1",
+        workspace: { working_dir: root },
+      } as never);
+      renderAgentMessage(`[Report](${window.location.origin}${path})`, []);
+
+      const link = screen.getByRole("link", { name: "Report" });
+      const destination = new URL(
+        link.getAttribute("href")!,
+        window.location.origin,
+      );
+      expect(destination.pathname).toBe(
+        "/conversations/conv-1/workspace-preview",
+      );
+      expect(destination.searchParams.get("path")).toBe(relative);
+      expect(link).toHaveAttribute("target", "_blank");
+    },
+  );
+
+  it.each([
+    "https://external.example/workspace/project/report.html",
+    "/workspace/project-other/report.html",
+    "/workspace/project/../private/report.html",
+    "/workspace/project/%252e%252e/private/report.html",
+    "/workspace/project/%2e%2e%5cprivate/report.html",
+    "/workspace/project/%ZZ.html",
+    "/workspace/project/report.html?download=1",
+    "/workspace/project/report.html#section",
+    "/conversations/conv-1/workspace-preview?path=report.html",
+  ])("preserves unrelated or ambiguous hyperlinks: %s", (href) => {
+    ConversationService.setCurrentConversation({
+      id: "conv-1",
+      workspace: { working_dir: "/workspace/project" },
+    } as never);
+    renderAgentMessage(`[Report](${href})`);
+
+    expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+      "href",
+      href,
+    );
+  });
+
+  it.each([
+    null,
+    { id: "other", workspace: { working_dir: "/workspace/project" } },
+  ])(
+    "preserves links without matching conversation workspace metadata",
+    (conversation) => {
+      ConversationService.setCurrentConversation(conversation as never);
+      const href = `${window.location.origin}/workspace/project/report.html`;
+      renderAgentMessage(`[Report](${href})`);
+      expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+        "href",
+        href,
+      );
+    },
+  );
 });
