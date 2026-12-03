@@ -1340,6 +1340,22 @@ const RUNTIME_SERVICES = {
 };
 
 describe("profile launch additions", () => {
+  it.each(["openhands", "acp"] as const)(
+    "supplies workspace-relative output guidance for %s profiles",
+    (agentProfileKind) => {
+      const payload = buildStartConversationRequest({
+        settings: DEFAULT_SETTINGS,
+        agentProfileId: "profile-1",
+        agentProfileKind,
+      });
+      const guidance = additionsOf(payload)?.system_message_suffix_append ?? "";
+      expect(guidance).toContain("workspace-relative");
+      expect(guidance).toContain("backticks");
+      expect(guidance).toContain("Markdown links");
+      expect(guidance).not.toContain("C:/Users/");
+    },
+  );
+
   it("carries runtime services and leaves the saved global suffix to the profile", () => {
     const payload = buildStartConversationRequest({
       ...PROFILE,
@@ -1496,14 +1512,17 @@ describe("profile launch additions", () => {
     expect(additionsOf(payload)?.skills).toBeUndefined();
   });
 
-  it("omits additions when there is nothing to add", () => {
+  it("includes file-reference guidance without optional launch additions", () => {
     const payload = buildStartConversationRequest({
       ...PROFILE,
       settings: DEFAULT_SETTINGS,
       query: "hello",
     });
 
-    expect(additionsOf(payload)).toBeUndefined();
+    expect(additionsOf(payload)?.system_message_suffix_append).toContain(
+      "<WORKSPACE_FILE_REFERENCES>",
+    );
+    expect(additionsOf(payload)?.skills).toBeUndefined();
   });
 });
 

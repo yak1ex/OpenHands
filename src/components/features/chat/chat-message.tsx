@@ -19,6 +19,7 @@ import {
 } from "./user-message-body";
 import { copyToClipboard } from "#/utils/copy-to-clipboard";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { useWorkspaceLinkResolver } from "./chat-markdown-path-code";
 
 export type ChatMessagePendingStatus = "sending" | "error";
 
@@ -58,6 +59,7 @@ export function ChatMessage({
   isStreaming = false,
 }: React.PropsWithChildren<ChatMessageProps>) {
   const { t } = useTranslation("openhands");
+  const resolveLinkHref = useWorkspaceLinkResolver();
   const [isHovering, setIsHovering] = React.useState(false);
   const [isCopy, setIsCopy] = React.useState(false);
   // A long user prompt's "view more" expansion survives a virtualized row
@@ -163,6 +165,7 @@ export function ChatMessage({
       className="min-w-0 text-sm leading-6 whitespace-normal message-word-break"
     >
       <MarkdownRenderer
+        resolveLinkHref={resolveLinkHref}
         includeStandard
         includeHeadings
         allowHtml

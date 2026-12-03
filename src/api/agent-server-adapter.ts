@@ -15,6 +15,7 @@ import type {
 import { ServerClient } from "@openhands/typescript-client/clients";
 import { SKILLS_CATALOG } from "@openhands/extensions/skills";
 import { DEFAULT_SETTINGS } from "#/services/settings";
+import { WORKSPACE_LINK_GUIDANCE } from "#/constants/workspace-link-guidance";
 import { ExecutionStatus } from "#/types/agent-server/core";
 import {
   AgentKind,
@@ -1223,6 +1224,7 @@ export function buildStartConversationRequest(
 ): ProfileStartConversationPayload {
   const launchSuffix = [
     buildRuntimeServicesSystemSuffix(options.runtimeServicesInfo),
+    WORKSPACE_LINK_GUIDANCE,
     // A home-page model pick made before the first message is an explicit
     // choice the router shouldn't override on turn 1 — suppress the suffix for
     // this single launch. The flag is threaded in by the home launch so this
@@ -1414,10 +1416,13 @@ export function buildStartPlanningConversationRequest(options: {
     options.skillEnablement,
   );
   const existingSuffix = agentContext.system_message_suffix;
-  agentContext.system_message_suffix =
-    typeof existingSuffix === "string"
-      ? `${PLANNING_AGENT_INSTRUCTION}\n\n${existingSuffix}`
-      : PLANNING_AGENT_INSTRUCTION;
+  agentContext.system_message_suffix = [
+    PLANNING_AGENT_INSTRUCTION,
+    WORKSPACE_LINK_GUIDANCE,
+    typeof existingSuffix === "string" ? existingSuffix : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   // Idle planner: "Create a Plan" only switches to plan mode and provisions
   // this conversation; the user sends the first message themselves, so nothing

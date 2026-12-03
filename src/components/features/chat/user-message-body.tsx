@@ -3,7 +3,12 @@ import { useTranslation } from "react-i18next";
 import { cn } from "#/utils/utils";
 import { I18nKey } from "#/i18n/declaration";
 import { MarkdownRenderer } from "../markdown/markdown-renderer";
-import { ChatAnchor, ChatCode, ChatStrong } from "./chat-markdown-path-code";
+import {
+  ChatAnchor,
+  ChatCode,
+  ChatStrong,
+  useWorkspaceLinkResolver,
+} from "./chat-markdown-path-code";
 
 const USER_MESSAGE_MAX_LINES = 5;
 const USER_MESSAGE_LENGTH_THRESHOLD = 360;
@@ -30,6 +35,7 @@ export function UserMessageBody({
   onTruncatableChange: (truncatable: boolean) => void;
 }) {
   const { t } = useTranslation("openhands");
+  const resolveLinkHref = useWorkspaceLinkResolver();
   const contentRef = React.useRef<HTMLDivElement>(null);
   const [isTruncatable, setIsTruncatable] = React.useState(false);
 
@@ -83,6 +89,7 @@ export function UserMessageBody({
         )}
       >
         <MarkdownRenderer
+          resolveLinkHref={resolveLinkHref}
           includeStandard
           includeHeadings
           allowHtml={false}

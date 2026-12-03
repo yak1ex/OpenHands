@@ -109,6 +109,14 @@ The commit and Uncommitted rows reserve the same `7ch` monospace column through
 
 ## Workspace files
 
+Chat Markdown resolves validated workspace file links before sanitization, through
+the renderer's optional `resolveLinkHref` callback. Keep the shared renderer free
+of conversation state. Relative file destinations and absolute paths beneath the
+effective conversation working directory open workspace preview tabs; inline code
+paths still open Files. Preserve protocol filtering, traversal rejection, and
+standalone Markdown behavior. Shared agent output guidance belongs to Canvas;
+the SDK supplies the actual workspace root as per-turn runtime context.
+
 New-window workspace previews use authenticated blobs. HTML reports may execute
 scripts only in an opaque-origin sandbox (`allow-scripts` without
 `allow-same-origin`), since these blobs originate from Canvas. Keep the inline

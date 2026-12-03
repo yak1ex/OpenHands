@@ -1,6 +1,8 @@
 import React, { createContext, useContext } from "react";
 import type { ExtraProps } from "react-markdown";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
+import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useWorkspaceFiles } from "#/hooks/query/use-workspace-files";
 import { openWorkspaceFile } from "#/services/canvas-ui";
@@ -13,6 +15,9 @@ import { anchor as defaultAnchor } from "../markdown/anchor";
 
 /** True while rendering Markdown descendants of an existing `<a>`. */
 const InMarkdownLinkContext = createContext(false);
+const ConversationForChatContext = createContext<
+  AppConversation | null | undefined
+>(undefined);
 
 /**
  * Workspace paths available for chat Markdown linking. Absent outside
@@ -29,10 +34,13 @@ export function WorkspaceFilesForChatProvider({
   children: React.ReactNode;
 }) {
   const { data } = useWorkspaceFiles();
+  const { data: conversation } = useActiveConversation();
   return (
-    <WorkspaceFilesForChatContext.Provider value={data}>
-      {children}
-    </WorkspaceFilesForChatContext.Provider>
+    <ConversationForChatContext.Provider value={conversation ?? null}>
+      <WorkspaceFilesForChatContext.Provider value={data}>
+        {children}
+      </WorkspaceFilesForChatContext.Provider>
+    </ConversationForChatContext.Provider>
   );
 }
 
@@ -153,27 +161,42 @@ export function ChatStrong(props: StrongProps) {
   return <strong>{children}</strong>;
 }
 
+/** Chat owns the workspace context; the shared Markdown renderer stays neutral. */
+export function useWorkspaceLinkResolver() {
+  const { conversationId } = useOptionalConversationId();
+  const providedConversation = useContext(ConversationForChatContext);
+  // The query-backed context also updates stable messages when metadata hydrates.
+  // Standalone chat consumers without the provider retain the service fallback.
+  const conversation =
+    providedConversation === undefined
+      ? ConversationService.getCurrentConversation()
+      : providedConversation;
+  const workingDir =
+    conversation?.id === conversationId
+      ? conversation?.workspace?.working_dir
+      : null;
+  return React.useCallback(
+    (href: string) => {
+      if (!conversationId || !workingDir || typeof window === "undefined")
+        return null;
+      const path = workspacePathFromLink(
+        href,
+        workingDir,
+        window.location.origin,
+      );
+      return path
+        ? buildWorkspaceFilePreviewUrl(conversationId, path, 0)
+        : null;
+    },
+    [conversationId, workingDir],
+  );
+}
+
 /** Marks descendants so nested path tokens are not turned into a button. */
 export function ChatAnchor(props: AnchorProps) {
-  const { conversationId } = useOptionalConversationId();
-  const conversation = ConversationService.getCurrentConversation();
-  const path =
-    conversationId &&
-    conversation?.id === conversationId &&
-    typeof window !== "undefined"
-      ? workspacePathFromLink(
-          props.href,
-          conversation.workspace?.working_dir,
-          window.location.origin,
-        )
-      : null;
-  const href =
-    path && conversationId
-      ? buildWorkspaceFilePreviewUrl(conversationId, path, 0)
-      : props.href;
   return (
     <InMarkdownLinkContext.Provider value>
-      {defaultAnchor({ ...props, href })}
+      {defaultAnchor(props)}
     </InMarkdownLinkContext.Provider>
   );
 }
