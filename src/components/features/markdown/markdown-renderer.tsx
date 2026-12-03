@@ -6,6 +6,8 @@ import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import type { Schema } from "hast-util-sanitize";
 import type { PluggableList } from "unified";
+import type { Root } from "hast";
+import { visit } from "unist-util-visit";
 import { code } from "./code";
 import { ul, ol, li } from "./list";
 import { paragraph } from "./paragraph";
@@ -137,6 +139,8 @@ interface MarkdownRendererProps {
    * words fade in.
    */
   streaming?: boolean;
+  /** Resolve contextual file links before sanitization removes drive schemes. */
+  resolveLinkHref?: (href: string) => string | null;
 }
 
 const remarkPlugins: PluggableList = [
@@ -149,10 +153,19 @@ const remarkPlugins: PluggableList = [
 // tree. `rehype-sanitize` then strips anything dangerous (scripts,
 // event handlers, `javascript:` URLs, etc.). The order matters: sanitize
 // must run *after* raw so it sees the parsed HTML nodes.
-const htmlRehypePlugins: PluggableList = [
-  rehypeRaw,
-  [rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA],
-];
+function rehypeResolveLinks(options: {
+  resolve: (href: string) => string | null;
+}) {
+  return (tree: Root) => {
+    visit(tree, "element", (node) => {
+      const href = node.properties.href;
+      if (node.tagName === "a" && typeof href === "string") {
+        const { properties } = node;
+        properties.href = options.resolve(href) ?? href;
+      }
+    });
+  };
+}
 
 const urlTransform = (url: string) =>
   markdownUrlTransform(url, defaultUrlTransform);
@@ -254,6 +267,7 @@ function MarkdownRendererComponent({
   includeHeadings = false,
   allowHtml = true,
   streaming = false,
+  resolveLinkHref,
 }: MarkdownRendererProps) {
   // Build the components object with defaults and optional additions.
   // Memoized so streamed blocks that did not change skip re-rendering.
@@ -293,7 +307,14 @@ function MarkdownRendererComponent({
     content ?? children ?? "",
     streaming,
   );
-  const rehypePlugins = allowHtml ? htmlRehypePlugins : undefined;
+  const rehypePlugins = React.useMemo<PluggableList>(() => {
+    const plugins: PluggableList = allowHtml ? [rehypeRaw] : [];
+    if (resolveLinkHref) {
+      plugins.push([rehypeResolveLinks, { resolve: resolveLinkHref }]);
+    }
+    if (allowHtml) plugins.push([rehypeSanitize, MARKDOWN_SANITIZE_SCHEMA]);
+    return plugins;
+  }, [allowHtml, resolveLinkHref]);
 
   // Blocks render as siblings in one wrapper, joined by the newline the
   // parser puts between top-level blocks, so the DOM (and `first:` / `last:`

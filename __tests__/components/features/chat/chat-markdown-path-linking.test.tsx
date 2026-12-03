@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
 import { ChatMessage } from "#/components/features/chat/chat-message";
 import { WorkspaceFilesForChatContext } from "#/components/features/chat/chat-markdown-path-code";
+import { MarkdownRenderer } from "#/components/features/markdown/markdown-renderer";
 import { useFilesTabStore } from "#/stores/files-tab-store";
 
 const openWorkspaceFile = vi.fn();
@@ -155,7 +156,134 @@ describe("assistant chat Markdown path linking", () => {
   );
 
   it.each([
+    "C:/Users/me/project/REPORT_C002.md",
+    "c:/users/me/project/REPORT_C002.md",
+    "/C:/Users/me/project/REPORT_C002.md",
+    "REPORT_C002.md",
+    "./REPORT_C002.md",
+  ])(
+    "opens a workspace preview for %s without an attached source or file list",
+    (href) => {
+      ConversationService.setCurrentConversation({
+        id: "conv-1",
+        selected_workspace: null,
+        workspace: { working_dir: "C:/Users/me/project" },
+      } as never);
+      renderAgentMessage(`[Report](${href})`, []);
+
+      const link = screen.getByRole("link", { name: "Report" });
+      const destination = new URL(
+        link.getAttribute("href")!,
+        window.location.origin,
+      );
+      expect(destination.pathname).toBe(
+        "/conversations/conv-1/workspace-preview",
+      );
+      expect(destination.searchParams.get("path")).toBe("REPORT_C002.md");
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(openWorkspaceFile).not.toHaveBeenCalled();
+    },
+  );
+
+  it("resolves raw HTML anchors and encoded spaces before sanitization", () => {
+    ConversationService.setCurrentConversation({
+      id: "conv-1",
+      workspace: { working_dir: "C:\\Users\\me\\project" },
+    } as never);
+    renderAgentMessage(
+      '<a href="C:/Users/me/project/report%20one.md">Report</a>',
+      [],
+    );
+    const destination = new URL(
+      screen.getByRole("link", { name: "Report" }).getAttribute("href")!,
+      window.location.origin,
+    );
+    expect(destination.searchParams.get("path")).toBe("report one.md");
+  });
+
+  it("resolves POSIX workspace links in a user message without parsing raw HTML", () => {
+    ConversationService.setCurrentConversation({
+      id: "conv-1",
+      workspace: { working_dir: "/workspace/project" },
+    } as never);
+    render(
+      <ChatMessage
+        type="user"
+        message="[Report](/workspace/project/reports/result.md)"
+      />,
+    );
+    const destination = new URL(
+      screen.getByRole("link", { name: "Report" }).getAttribute("href")!,
+      window.location.origin,
+    );
+    expect(destination.searchParams.get("path")).toBe("reports/result.md");
+  });
+
+  it("does not reinterpret filesystem links in standalone Markdown previews", () => {
+    render(
+      <MarkdownRenderer includeStandard>
+        [Report](C:/Users/me/project/report.md)
+      </MarkdownRenderer>,
+    );
+    expect(screen.getByText("Report")).not.toHaveAttribute("href");
+  });
+
+  it("preserves relative links until conversation workspace metadata is available", () => {
+    renderAgentMessage("[Report](REPORT_C002.md)", []);
+    expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+      "href",
+      "REPORT_C002.md",
+    );
+  });
+
+  it("updates an unchanged message when its workspace metadata arrives", () => {
+    const message = "[Report](REPORT_C002.md)";
+    const { rerender } = render(<ChatMessage type="agent" message={message} />);
+    expect(screen.getByRole("link", { name: "Report" })).toHaveAttribute(
+      "href",
+      "REPORT_C002.md",
+    );
+    ConversationService.setCurrentConversation({
+      id: "conv-1",
+      workspace: { working_dir: "C:/Users/me/project" },
+    } as never);
+    rerender(<ChatMessage type="agent" message={message} />);
+    const destination = new URL(
+      screen.getByRole("link", { name: "Report" }).getAttribute("href")!,
+      window.location.origin,
+    );
+    expect(destination.searchParams.get("path")).toBe("REPORT_C002.md");
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    "file:///C:/Users/me/project/report.md",
+    "C:/Users/me/project-other/report.md",
+    "C:/Users/me/project/../private/report.md",
+    "C:/Users/me/project/%252e%252e/private/report.md",
+    "C:/Users/me/project/..%20/private/report.md",
+  ])(
+    "does not turn rejected schemes or Windows destinations into previews: %s",
+    (href) => {
+      ConversationService.setCurrentConversation({
+        id: "conv-1",
+        workspace: { working_dir: "C:/Users/me/project" },
+      } as never);
+      renderAgentMessage(`[Report](${href})`, []);
+      const label = screen.getByText("Report");
+      expect(label.getAttribute("href") ?? "").not.toContain(
+        "workspace-preview",
+      );
+      expect(label.getAttribute("href") ?? "").not.toMatch(
+        /^(javascript|file|c):/i,
+      );
+    },
+  );
+
+  it.each([
     "https://external.example/workspace/project/report.html",
+    "../private/report.html",
+    "./../private/report.html",
     "/workspace/project-other/report.html",
     "/workspace/project/../private/report.html",
     "/workspace/project/%252e%252e/private/report.html",

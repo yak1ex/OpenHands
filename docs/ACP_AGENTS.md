@@ -30,6 +30,26 @@ The Agent Server owns the subprocess and the credentials; Agent Canvas only
 records _which_ agent to run and surfaces a form for the secrets it needs. The
 agent choice is stored per backend, so switching backends can switch agents.
 
+## Workspace file references
+
+Canvas supplies the same output guidance to all ACP providers: use
+workspace-relative paths with forward slashes. Paths in backticks, such as
+`app/rules.py`, open the Files pane when discovered; labeled links such as
+`[Report](reports/result.md)` open a preview tab without needing a file listing.
+Relative links must have a file extension; extensionless page links retain their
+normal navigation behavior. Links with query strings, fragments, or traversal
+segments are not rewritten.
+
+The SDK supplies a `WORKSPACE_CONTEXT` block alongside each user turn, containing
+the effective runtime `working_dir`, including allocated directories and worktrees.
+This context also reaches resumed ACP sessions. Command-level directory changes
+do not change the base for file references. Older servers may omit this context;
+the guidance then refers to the session's initial working directory.
+
+Guidance is installed at launch and does not replace an external agent's own
+system instructions. Existing conversations still benefit from Canvas resolving
+absolute Windows/POSIX workspace links without modifying stored message text.
+
 ## Supported providers
 
 The provider list is sourced from the SDK registry
