@@ -64,6 +64,22 @@ $script = if ($Server) { 'start-server.ps1' } else { 'start-backend.ps1' }
 Push-Location $PSScriptRoot
 try {
     npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+
+    if ($Server -and $env:OH_AGENT_SERVER_LOCAL_PATH) {
+        # Keep Settings UI's bundled ACP provider defaults in sync with the local SDK pin.
+        $srcAcpProviders = Join-Path $env:OH_AGENT_SERVER_LOCAL_PATH 'clients\typescript\src\models\acp-providers.json'
+        $dstAcpProviders = Join-Path $PSScriptRoot 'node_modules\@openhands\typescript-client\dist\models\acp-providers.json'
+        if (-not (Test-Path $srcAcpProviders)) {
+            throw "Missing local ACP providers JSON: $srcAcpProviders"
+        }
+        if (-not (Test-Path (Split-Path $dstAcpProviders -Parent))) {
+            throw "Missing @openhands/typescript-client dist models dir: $(Split-Path $dstAcpProviders -Parent)"
+        }
+        Write-Host "Syncing local acp-providers.json for UI consistency"
+        Copy-Item -LiteralPath $srcAcpProviders -Destination $dstAcpProviders -Force
+    }
+
     & (Join-Path $PSScriptRoot $script)
 }
 finally {
